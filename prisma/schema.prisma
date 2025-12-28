@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  password     String
+  role         Role     @default(PUBLIC)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  routes       Route[]
+  activityLogs ActivityLog[]
+  accounts     Account[]
+  sessions     Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Bin {
+  id              String   @id @default(cuid())
+  binId           String   @unique
+  location        String
+  latitude        Float
+  longitude       Float
+  capacity        Int
+  currentFillLevel Int     @default(0)
+  status          BinStatus @default(OK)
+  lastEmptied     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  routeBins       RouteBin[]
+}
+
+model Route {
+  id             String      @id @default(cuid())
+  routeName      String
+  driverId       String?
+  driver         User?       @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  status         RouteStatus @default(PENDING)
+  totalDistance  Float?
+  estimatedTime  Int?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  
+  routeBins      RouteBin[]
+}
+
+model RouteBin {
+  id            String    @id @default(cuid())
+  routeId       String
+  binId         String
+  sequenceOrder Int
+  completed     Boolean   @default(false)
+  completedAt   DateTime?
+  
+  route         Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  bin           Bin       @relation(fields: [binId], references: [id], onDelete: Cascade)
+  
+  @@unique([routeId, binId])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+}
+
+enum Role {
+  PUBLIC
+  ADMIN
+  DRIVER
+}
+
+enum BinStatus {
+  OK
+  NEEDS_PICKUP
+  OVERFLOWING
+}
+
+enum RouteStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
